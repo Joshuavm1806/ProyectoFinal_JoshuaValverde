@@ -1,0 +1,566 @@
+﻿﻿create database SoporteTecnico_JoshuaValverde
+go
+
+--------------------Usuarios--------------------
+
+CREATE TABLE Usuarios (
+    UsuarioID INT IDENTITY(1,1) NOT NULL,
+    Nombre VARCHAR(100) NOT NULL,
+    CorreoElectronico VARCHAR(100) NOT NULL,
+    Telefono VARCHAR(20),
+    CONSTRAINT PK_Usuarios PRIMARY KEY (UsuarioID)
+);
+GO
+
+
+CREATE PROCEDURE sp_InsertarUsuario
+    @Nombre VARCHAR(100),
+    @CorreoElectronico VARCHAR(100),
+    @Telefono VARCHAR(20)
+AS
+BEGIN
+    INSERT INTO Usuarios (Nombre, CorreoElectronico, Telefono)
+    VALUES (@Nombre, @CorreoElectronico, @Telefono);
+END
+GO
+
+
+CREATE PROCEDURE sp_ConsultarUsuarios
+AS
+BEGIN
+    SELECT UsuarioID, Nombre, CorreoElectronico, Telefono
+    FROM Usuarios
+    ORDER BY Nombre;
+END
+GO
+
+
+CREATE PROCEDURE sp_ActualizarUsuario
+    @UsuarioID INT,
+    @Nombre VARCHAR(100),
+    @CorreoElectronico VARCHAR(100),
+    @Telefono VARCHAR(20)
+AS
+BEGIN
+    UPDATE Usuarios
+    SET Nombre = @Nombre,
+        CorreoElectronico = @CorreoElectronico,
+        Telefono = @Telefono
+    WHERE UsuarioID = @UsuarioID;
+END
+GO
+
+CREATE PROCEDURE sp_EliminarUsuario
+    @UsuarioID INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+	IF EXISTS (SELECT 1 FROM UsuariosSistema WHERE UsuarioID = @UsuarioID)
+    BEGIN
+        RAISERROR('No se puede eliminar el usuario porque tiene una cuenta de acceso asociada en el sistema.', 16, 1);
+        RETURN;
+    END
+
+    IF EXISTS (SELECT 1 FROM Equipos WHERE UsuarioID = @UsuarioID)
+    BEGIN
+        RAISERROR('No se puede eliminar el usuario porque tiene equipos asignados.', 16, 1);
+        RETURN;
+    END
+
+    DELETE FROM Usuarios
+    WHERE UsuarioID = @UsuarioID;
+END
+GO
+
+
+CREATE PROCEDURE sp_ObtenerUsuarioPorID
+    @UsuarioID INT
+AS
+BEGIN
+    SELECT UsuarioID, Nombre, CorreoElectronico, Telefono
+    FROM Usuarios
+    WHERE UsuarioID = @UsuarioID;
+END
+GO
+
+--------------------Equipos--------------------
+
+CREATE TABLE Equipos (
+    EquipoID INT IDENTITY(1,1) NOT NULL,
+    TipoEquipo VARCHAR(50) NOT NULL,
+    Modelo VARCHAR(50) NOT NULL,
+    UsuarioID INT NOT NULL,
+    CONSTRAINT PK_Equipos PRIMARY KEY (EquipoID),
+    CONSTRAINT FK_Equipos_Usuarios FOREIGN KEY (UsuarioID)
+        REFERENCES Usuarios(UsuarioID)
+);
+GO
+
+CREATE PROCEDURE sp_InsertarEquipo
+    @TipoEquipo   VARCHAR(50),
+    @Modelo       VARCHAR(50),
+    @UsuarioID    INT
+AS
+BEGIN
+    INSERT INTO Equipos (TipoEquipo, Modelo, UsuarioID)
+    VALUES (@TipoEquipo, @Modelo, @UsuarioID);
+END
+GO
+
+CREATE PROCEDURE sp_ConsultarEquipos
+AS
+BEGIN
+    SELECT EquipoID, TipoEquipo, Modelo, UsuarioID
+    FROM Equipos
+    ORDER BY EquipoID;  -- Alternativas: ORDER BY TipoEquipo, Modelo
+END
+GO
+
+CREATE PROCEDURE sp_ActualizarEquipo
+    @EquipoID     INT,
+    @TipoEquipo   VARCHAR(50),
+    @Modelo       VARCHAR(50),
+    @UsuarioID    INT
+AS
+BEGIN
+    UPDATE Equipos
+    SET TipoEquipo = @TipoEquipo,
+        Modelo     = @Modelo,
+        UsuarioID  = @UsuarioID
+    WHERE EquipoID = @EquipoID;
+END
+GO
+
+CREATE PROCEDURE sp_EliminarEquipo
+    @EquipoID INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF EXISTS (SELECT 1 FROM Reparaciones WHERE EquipoID = @EquipoID)
+    BEGIN
+        RAISERROR('No se puede eliminar el equipo porque tiene reparaciones asignadas.', 16, 1);
+        RETURN;
+    END
+
+    DELETE FROM Equipos
+    WHERE EquipoID = @EquipoID;
+END
+GO
+
+
+CREATE PROCEDURE sp_ObtenerEquipoPorID
+    @EquipoID INT
+AS
+BEGIN
+    SELECT EquipoID, TipoEquipo, Modelo, UsuarioID
+    FROM Equipos
+    WHERE EquipoID = @EquipoID;
+END
+GO
+
+--------------------Reparaciones--------------------
+
+CREATE TABLE Reparaciones (
+    ReparacionID INT IDENTITY(1,1) NOT NULL,
+    EquipoID INT NOT NULL,
+    FechaSolicitud DATE NOT NULL,
+    Estado VARCHAR(50) NOT NULL,
+    CONSTRAINT PK_Reparaciones PRIMARY KEY (ReparacionID),
+    CONSTRAINT FK_Reparaciones_Equipos FOREIGN KEY (EquipoID)
+        REFERENCES Equipos(EquipoID)
+);
+GO
+
+CREATE PROCEDURE sp_InsertarReparacion
+    @EquipoID       INT,
+    @FechaSolicitud DATE,
+    @Estado         VARCHAR(50)
+AS
+BEGIN
+    INSERT INTO Reparaciones (EquipoID, FechaSolicitud, Estado)
+    VALUES (@EquipoID, @FechaSolicitud, @Estado);
+END
+GO
+
+CREATE PROCEDURE sp_ConsultarReparaciones
+AS
+BEGIN
+    SELECT ReparacionID, EquipoID, FechaSolicitud, Estado
+    FROM Reparaciones
+    ORDER BY ReparacionID;
+END
+GO
+
+CREATE PROCEDURE sp_ActualizarReparacion
+    @ReparacionID   INT,
+    @EquipoID       INT,
+    @FechaSolicitud DATE,
+    @Estado         VARCHAR(50)
+AS
+BEGIN
+    UPDATE Reparaciones
+    SET EquipoID       = @EquipoID,
+        FechaSolicitud = @FechaSolicitud,
+        Estado         = @Estado
+    WHERE ReparacionID = @ReparacionID;
+END
+GO
+
+CREATE PROCEDURE sp_EliminarReparacion
+    @ReparacionID INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF EXISTS (SELECT 1 FROM DetallesReparacion WHERE ReparacionID = @ReparacionID)
+    BEGIN
+        RAISERROR('No se puede eliminar la reparación porque tiene detalles asociados.', 16, 1);
+        RETURN;
+    END
+
+	IF EXISTS (SELECT 1 FROM Asignaciones WHERE ReparacionID = @ReparacionID)
+    BEGIN
+        RAISERROR('No se puede eliminar la reparación porque tiene asignaciones asociadas.', 16, 1);
+        RETURN;
+    END
+
+    DELETE FROM Reparaciones
+    WHERE ReparacionID = @ReparacionID;
+END
+GO
+
+
+CREATE PROCEDURE sp_ObtenerReparacionPorID
+    @ReparacionID INT
+AS
+BEGIN
+    SELECT ReparacionID, EquipoID, FechaSolicitud, Estado
+    FROM Reparaciones
+    WHERE ReparacionID = @ReparacionID;
+END
+GO
+
+--------------------DetallesReparacion--------------------
+ 
+CREATE TABLE DetallesReparacion (
+    DetalleID INT IDENTITY(1,1) NOT NULL,
+    ReparacionID INT NOT NULL,
+    Descripcion VARCHAR(255) NOT NULL,
+    FechaInicio DATE NOT NULL,
+    FechaFin DATE,
+    CONSTRAINT PK_DetallesReparacion PRIMARY KEY (DetalleID),
+    CONSTRAINT FK_DetallesReparacion_Reparaciones FOREIGN KEY (ReparacionID)
+        REFERENCES Reparaciones(ReparacionID)
+);
+GO
+
+CREATE PROCEDURE sp_InsertarDetalleReparacion
+    @ReparacionID INT,
+    @Descripcion  VARCHAR(255),
+    @FechaInicio  DATE,
+    @FechaFin     DATE
+AS
+BEGIN
+    INSERT INTO DetallesReparacion (ReparacionID, Descripcion, FechaInicio, FechaFin)
+    VALUES (@ReparacionID, @Descripcion, @FechaInicio, @FechaFin);
+END
+GO
+
+CREATE PROCEDURE sp_ConsultarDetallesReparacion
+AS
+BEGIN
+    SELECT DetalleID, ReparacionID, Descripcion, FechaInicio, FechaFin
+    FROM DetallesReparacion
+    ORDER BY DetalleID;
+END
+GO
+
+CREATE PROCEDURE sp_ActualizarDetalleReparacion
+    @DetalleID    INT,
+    @ReparacionID INT,
+    @Descripcion  VARCHAR(255),
+    @FechaInicio  DATE,
+    @FechaFin     DATE
+AS
+BEGIN
+    UPDATE DetallesReparacion
+    SET ReparacionID = @ReparacionID,
+        Descripcion  = @Descripcion,
+        FechaInicio  = @FechaInicio,
+        FechaFin     = @FechaFin
+    WHERE DetalleID = @DetalleID;
+END
+GO
+
+CREATE PROCEDURE sp_EliminarDetalleReparacion
+    @DetalleID INT
+AS
+BEGIN
+    DELETE FROM DetallesReparacion
+    WHERE DetalleID = @DetalleID;
+END
+GO
+
+CREATE PROCEDURE sp_ObtenerDetalleReparacionPorID
+    @DetalleID INT
+AS
+BEGIN
+    SELECT DetalleID, ReparacionID, Descripcion, FechaInicio, FechaFin
+    FROM DetallesReparacion
+    WHERE DetalleID = @DetalleID;
+END
+GO
+
+
+--------------------Tecnicos--------------------
+CREATE TABLE Tecnicos (
+    TecnicoID INT IDENTITY(1,1) NOT NULL,
+    Nombre VARCHAR(100) NOT NULL,
+    Especialidad VARCHAR(100) NOT NULL,
+    CONSTRAINT PK_Tecnicos PRIMARY KEY (TecnicoID)
+);
+GO
+
+CREATE PROCEDURE sp_InsertarTecnico
+    @Nombre        VARCHAR(100),
+    @Especialidad  VARCHAR(100)
+AS
+BEGIN
+    INSERT INTO Tecnicos (Nombre, Especialidad)
+    VALUES (@Nombre, @Especialidad);
+END
+GO
+
+CREATE PROCEDURE sp_ConsultarTecnicos
+AS
+BEGIN
+    SELECT TecnicoID, Nombre, Especialidad
+    FROM Tecnicos
+    ORDER BY TecnicoID;
+END
+GO
+
+CREATE PROCEDURE sp_ActualizarTecnico
+    @TecnicoID     INT,
+    @Nombre        VARCHAR(100),
+    @Especialidad  VARCHAR(100)
+AS
+BEGIN
+    UPDATE Tecnicos
+    SET Nombre = @Nombre,
+        Especialidad = @Especialidad
+    WHERE TecnicoID = @TecnicoID;
+END
+GO
+
+CREATE PROCEDURE sp_EliminarTecnico
+    @TecnicoID INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF EXISTS (SELECT 1 FROM Asignaciones WHERE TecnicoID = @TecnicoID)
+    BEGIN
+        RAISERROR('No se puede eliminar el técnico porque tiene asignaciones asociadas.', 16, 1);
+        RETURN;
+    END
+
+    IF EXISTS (SELECT 1 FROM UsuariosSistema WHERE TecnicoID = @TecnicoID)
+    BEGIN
+        RAISERROR('No se puede eliminar el técnico porque tiene una cuenta de acceso asociada en el sistema.', 16, 1);
+        RETURN;
+    END
+
+    DELETE FROM Tecnicos
+    WHERE TecnicoID = @TecnicoID;
+END
+GO
+
+
+CREATE PROCEDURE sp_ObtenerTecnicoPorID
+    @TecnicoID INT
+AS
+BEGIN
+    SELECT TecnicoID, Nombre, Especialidad
+    FROM Tecnicos
+    WHERE TecnicoID = @TecnicoID;
+END
+GO
+
+--------------------Asignaciones--------------------
+
+CREATE TABLE Asignaciones (
+    AsignacionID INT IDENTITY(1,1) NOT NULL,
+    ReparacionID INT NOT NULL,
+    TecnicoID INT NOT NULL,
+    FechaAsignacion DATE NOT NULL,
+    CONSTRAINT PK_Asignaciones PRIMARY KEY (AsignacionID),
+    CONSTRAINT FK_Asignaciones_Reparaciones FOREIGN KEY (ReparacionID)
+        REFERENCES Reparaciones(ReparacionID),
+    CONSTRAINT FK_Asignaciones_Tecnicos FOREIGN KEY (TecnicoID)
+        REFERENCES Tecnicos(TecnicoID)
+);
+GO
+
+CREATE PROCEDURE sp_InsertarAsignacion
+    @ReparacionID    INT,
+    @TecnicoID       INT,
+    @FechaAsignacion DATE
+AS
+BEGIN
+    INSERT INTO Asignaciones (ReparacionID, TecnicoID, FechaAsignacion)
+    VALUES (@ReparacionID, @TecnicoID, @FechaAsignacion);
+END
+GO
+
+CREATE PROCEDURE sp_ConsultarAsignaciones
+AS
+BEGIN
+    SELECT AsignacionID, ReparacionID, TecnicoID, FechaAsignacion
+    FROM Asignaciones
+    ORDER BY AsignacionID;
+END
+GO
+
+CREATE PROCEDURE sp_ActualizarAsignacion
+    @AsignacionID    INT,
+    @ReparacionID    INT,
+    @TecnicoID       INT,
+    @FechaAsignacion DATE
+AS
+BEGIN
+    UPDATE Asignaciones
+    SET ReparacionID    = @ReparacionID,
+        TecnicoID       = @TecnicoID,
+        FechaAsignacion = @FechaAsignacion
+    WHERE AsignacionID = @AsignacionID;
+END
+GO
+
+CREATE PROCEDURE sp_EliminarAsignacion
+    @AsignacionID INT
+AS
+BEGIN
+    DELETE FROM Asignaciones
+    WHERE AsignacionID = @AsignacionID;
+END
+GO
+
+CREATE PROCEDURE sp_ObtenerAsignacionPorID
+    @AsignacionID INT
+AS
+BEGIN
+    SELECT AsignacionID, ReparacionID, TecnicoID, FechaAsignacion
+    FROM Asignaciones
+    WHERE AsignacionID = @AsignacionID;
+END
+GO
+
+--------------------Usuarios Sistema--------------------
+
+CREATE TABLE UsuariosSistema (
+    UsuarioSistemaID INT IDENTITY(1,1) NOT NULL,
+    Correo VARCHAR(150) NOT NULL UNIQUE,
+    Contrasena VARCHAR(255) NOT NULL,
+    TipoCuenta VARCHAR(20) NOT NULL CHECK (TipoCuenta IN ('Tecnico', 'Usuario')),
+    TecnicoID INT NULL,
+    UsuarioID INT NULL,
+    CONSTRAINT PK_UsuariosSistema PRIMARY KEY (UsuarioSistemaID),
+    CONSTRAINT FK_UsuariosSistema_Tecnicos FOREIGN KEY (TecnicoID) REFERENCES Tecnicos(TecnicoID),
+    CONSTRAINT FK_UsuariosSistema_Usuarios FOREIGN KEY (UsuarioID) REFERENCES Usuarios(UsuarioID),
+    CONSTRAINT CHK_UnSoloTipo CHECK (
+        (TecnicoID IS NOT NULL AND UsuarioID IS NULL)
+        OR (TecnicoID IS NULL AND UsuarioID IS NOT NULL)
+    )
+);
+GO
+
+CREATE PROCEDURE sp_InsertarUsuarioSistema
+    @Correo         VARCHAR(150),
+    @Contrasena     VARCHAR(255),
+    @TipoCuenta     VARCHAR(20),     -- 'Tecnico' o 'Usuario'
+    @TecnicoID      INT = NULL,
+    @UsuarioID      INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF EXISTS (SELECT 1 FROM UsuariosSistema WHERE Correo = @Correo)
+    BEGIN
+        RAISERROR('El correo ya está registrado en UsuariosSistema.', 16, 1);
+        RETURN;
+    END
+
+    IF (@TipoCuenta = 'Tecnico' AND (@TecnicoID IS NULL OR @UsuarioID IS NOT NULL))
+    BEGIN
+        RAISERROR('Para TipoCuenta=Tecnico debe venir TecnicoID y UsuarioID=NULL.', 16, 1);
+        RETURN;
+    END
+
+    IF (@TipoCuenta = 'Usuario' AND (@UsuarioID IS NULL OR @TecnicoID IS NOT NULL))
+    BEGIN
+        RAISERROR('Para TipoCuenta=Usuario debe venir UsuarioID y TecnicoID=NULL.', 16, 1);
+        RETURN;
+    END
+
+    IF (@TipoCuenta = 'Tecnico' AND NOT EXISTS (SELECT 1 FROM Tecnicos WHERE TecnicoID = @TecnicoID))
+    BEGIN
+        RAISERROR('El TecnicoID especificado no existe.', 16, 1);
+        RETURN;
+    END
+
+    IF (@TipoCuenta = 'Usuario' AND NOT EXISTS (SELECT 1 FROM Usuarios WHERE UsuarioID = @UsuarioID))
+    BEGIN
+        RAISERROR('El UsuarioID especificado no existe.', 16, 1);
+        RETURN;
+    END
+
+	IF (@TipoCuenta = 'Tecnico' AND EXISTS (SELECT 1 FROM UsuariosSistema WHERE TecnicoID = @TecnicoID))
+    BEGIN
+        RAISERROR('El técnico indicado ya tiene una cuenta asociada en el sistema.', 16, 1);
+        RETURN;
+    END
+
+	IF (@TipoCuenta = 'Usuario' AND EXISTS (SELECT 1 FROM UsuariosSistema WHERE UsuarioID = @UsuarioID))
+    BEGIN
+        RAISERROR('El usuario indicado ya tiene una cuenta asociada en el sistema.', 16, 1);
+        RETURN;
+    END
+
+    INSERT INTO UsuariosSistema (Correo, Contrasena, TipoCuenta, TecnicoID, UsuarioID)
+    VALUES (@Correo, @Contrasena, @TipoCuenta, @TecnicoID, @UsuarioID);
+
+    SELECT SCOPE_IDENTITY() AS UsuarioSistemaID;
+END
+GO
+
+CREATE PROCEDURE sp_ObtenerUsuarioSistemaPorCorreo
+    @Correo VARCHAR(150)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT TOP 1
+        UsuarioSistemaID,
+        Correo,
+        Contrasena,
+        TipoCuenta,
+        TecnicoID,
+        UsuarioID
+    FROM UsuariosSistema
+    WHERE Correo = @Correo;
+END
+GO
+
+CREATE PROCEDURE sp_EliminarUsuarioSistema
+    @UsuarioSistemaID INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DELETE FROM UsuariosSistema
+    WHERE UsuarioSistemaID = @UsuarioSistemaID;
+END
+GO

@@ -1,0 +1,97 @@
+﻿body {
+    margin: 0;
+    height: 100vh;
+    font-family: 'Poppins', sans-serif;
+    background: linear-gradient(135deg, #4f46e5, #06b6d4, #9333ea);
+    background-size: 600% 600%;
+    animation: gradientMove 12s ease infinite;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+@keyframes gradientMove {
+    0% {
+        background-position: 0% 50%
+    }
+
+    50% {
+        background-position: 100% 50%
+    }
+
+    100% {
+        background-position: 0% 50%
+    }
+}
+
+.login-card {
+    background: rgba(255, 255, 255, 0.1);
+    padding: 2rem;
+    border-radius: 15px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 4px 30px rgba(0, 0, 0, 0.2);
+    max-width: 400px;
+    width: 100%;
+    color: white;
+}
+
+    .login-card h2 {
+        text-align: center;
+        margin-bottom: 1rem;
+    }
+
+.input-icon {
+    position: relative;
+}
+
+    .input-icon i {
+        position: absolute;
+        left: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        opacity: 0.8;
+        color: #0f172a;
+    }
+
+    .input-icon .form-input {
+        padding-left: 2.2rem;
+        color: #000;
+        background-color: rgba(255,255,255,0.85);
+        border: none;
+        border-radius: 5px;
+    }
+
+.form-botones {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 1rem;
+}
+
+.toggle-registro {
+    text-align: center;
+    margin-top: .75rem;
+}
+
+    .toggle-registro a, .toggle-registro asp\:linkbutton {
+        color: #fff;
+        text-decoration: underline;
+        cursor: pointer;
+    }
+
+.btn-guardar {
+    position: relative;
+}
+
+    .btn-guardar::before {
+        content: "\f2f6";
+        font-family: "Font Awesome 6 Free";
+        font-weight: 900;
+        position: absolute;
+        left: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+    }
+
+    .btn-guardar.btn-registrar::before {
+        content: "\f234";
+    }
